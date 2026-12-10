@@ -87,7 +87,7 @@ co-occurrence in incidents — for cross-incident pivot questions.
 |----|------|--------|-------|
 | R001 | brute_force_success | T1110, T1078 | ≥3 auth failures + 1 success, same src_ip, ≤5 min |
 | R002 | priv_escalation_chain | T1548, T1068 | priv-esc event + auth success, same user, ≤10 min |
-| R003 | lateral_movement | T1021, T1570 | same user, ≥3 distinct hosts, ≤15 min |
+| R003 | lateral_movement | T1021, T1570 | same user + src_ip, ≥3 distinct hosts, ≤15 min |
 | R004 | execution_chain | T1059, T1204 | parent→child process chain depth ≥3, same host, ≤5 min |
 | R005 | c2_beacon | T1071, T1571 | ≥5 outbound conns to same dst, interval stddev <50% mean, ≤30 min |
 | R006 | data_staging_exfil | T1560, T1041 | file >10MB created + outbound >10MB, same host, ≤10 min |
