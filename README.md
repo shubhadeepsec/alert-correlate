@@ -50,6 +50,18 @@ alertcorrelate scan --wazuh-api https://localhost:55000 \
     --username wazuh-wui --password secret --output incidents/
 ```
 
+Push incidents to OpenSearch/Kibana for dashboards:
+
+```bash
+alertcorrelate scan --input alerts.json --output incidents/ \
+    --opensearch https://localhost:9201 --os-user admin --os-password secret
+```
+
+The sink auto-creates an `incidents` index (see
+`docker/opensearch/incidents-template.json` for the full mapping) and indexes
+one document per incident with compact `alert_refs` instead of raw alert
+bodies. Sink failures never break the CLI.
+
 ### Continuous watch
 
 ```bash

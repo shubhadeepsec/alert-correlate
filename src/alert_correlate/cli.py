@@ -75,6 +75,10 @@ def _build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--query", default="", help="Wazuh API search query")
     scan.add_argument("--limit", type=int, default=500, help="page size for API fetch")
     scan.add_argument("--insecure", action="store_true", help="disable TLS verify")
+    scan.add_argument("--opensearch", help="OpenSearch base URL to push incidents to")
+    scan.add_argument("--os-user", help="OpenSearch username")
+    scan.add_argument("--os-password", help="OpenSearch password")
+    scan.add_argument("--os-api-key", help="OpenSearch API key")
     _common(scan)
 
     watch = sub.add_parser("watch", help="continuously poll Wazuh and correlate")
@@ -86,6 +90,10 @@ def _build_parser() -> argparse.ArgumentParser:
     watch.add_argument("--window", type=int, default=15, help="sliding window minutes")
     watch.add_argument("--query", default="")
     watch.add_argument("--insecure", action="store_true")
+    watch.add_argument("--opensearch", help="OpenSearch base URL to push incidents to")
+    watch.add_argument("--os-user")
+    watch.add_argument("--os-password")
+    watch.add_argument("--os-api-key")
     _common(watch)
 
     graph = sub.add_parser("graph", help="show entity graph for an incidents.json")
@@ -129,6 +137,7 @@ def _run_scan(args: argparse.Namespace) -> int:
     incidents = correlator.correlate(alerts)
     matched = correlator.matched_alert_ids(incidents)
     md, js = write_outputs(args.output, alerts, incidents, matched)
+    _maybe_push(args, incidents)
 
     print(f"Raw alerts:     {len(alerts):,}")
     print(f"Incidents:      {len(incidents)}")
@@ -152,7 +161,7 @@ def _run_watch(args: argparse.Namespace) -> int:
             async for batch in client.watch(
                 interval=args.interval,
                 window_minutes=args.window,
-                on_batch=lambda b: _emit(correlator, b, args.output),
+                on_batch=lambda b: _emit(correlator, b, args),
             ):
                 pass  # on_batch already emitted
 
@@ -160,12 +169,33 @@ def _run_watch(args: argparse.Namespace) -> int:
     return 0
 
 
-def _emit(correlator: Correlator, alerts: list[Alert], outdir: str) -> None:
+def _emit(correlator: Correlator, alerts: list[Alert], args: argparse.Namespace) -> None:
     incidents = correlator.correlate(alerts)
     matched = correlator.matched_alert_ids(incidents)
-    md, js = write_outputs(outdir, alerts, incidents, matched)
+    md, js = write_outputs(args.output, alerts, incidents, matched)
+    _maybe_push(args, incidents)
     print(f"[{len(alerts)} alerts in window] -> {len(incidents)} incidents "
           f"(report: {md})", flush=True)
+
+
+def _maybe_push(args: argparse.Namespace, incidents) -> None:
+    """Push incidents to OpenSearch when --opensearch was given."""
+    if not getattr(args, "opensearch", None):
+        return
+    from .opensearch import OpenSearchSink
+
+    try:
+        with OpenSearchSink(
+            args.opensearch,
+            username=args.os_user,
+            password=args.os_password,
+            api_key=args.os_api_key,
+            verify_ssl=not args.insecure,
+        ) as sink:
+            n = sink.index_incidents(incidents)
+        print(f"Pushed {n}/{len(incidents)} incidents to {args.opensearch}")
+    except Exception as e:  # sink must never break the CLI
+        print(f"OpenSearch push failed: {e}", file=sys.stderr)
 
 
 def _run_graph(args: argparse.Namespace) -> int:
