@@ -25,6 +25,7 @@ class OpenSearchSink:
         verify_ssl: bool = True,
         api_key: str | None = None,
         timeout: float = 30.0,
+        transport: httpx.BaseTransport | None = None,
     ):
         self.base_url = base_url.rstrip("/")
         self.index = index
@@ -34,6 +35,7 @@ class OpenSearchSink:
             timeout=timeout,
             auth=(username, password) if username and password else None,
             headers={"Authorization": f"ApiKey {api_key}"} if api_key else {},
+            transport=transport,
         )
 
     def close(self) -> None:
