@@ -1,0 +1,25 @@
+{
+  "index_patterns": ["incidents-*"],
+  "priority": 100,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "properties": {
+        "rule_id":     { "type": "keyword" },
+        "name":        { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+        "severity":    { "type": "keyword" },
+        "attck":       { "type": "keyword" },
+        "never_suppress": { "type": "boolean" },
+        "alert_count": { "type": "integer" },
+        "entities":    { "type": "keyword" },
+        "first_seen":  { "type": "date" },
+        "last_seen":   { "type": "date" },
+        "duration":    { "type": "keyword" },
+        "alerts":      { "type": "object", "enabled": false }
+      }
+    }
+  }
+}

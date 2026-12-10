@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package + dev deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Unit tests
+        run: pytest -q
+
+      - name: Generate 10k synthetic alerts (5 embedded attacks)
+        run: python scripts/generate_alerts.py --count 10000 --out test_data/alerts_10k.json
+
+      - name: Correlate generated data
+        run: alertcorrelate scan --input test_data/alerts_10k.json --output /tmp/incidents_out
+
+      - name: Assert attack patterns were detected
+        run: |
+          python - <<'EOF'
+          import json, sys
+          data = json.load(open('/tmp/incidents_out/incidents.json'))
+          rules = {i['rule_id'] for i in data['incidents']}
+          expected = {'R001', 'R003', 'R005', 'R007', 'R010'}
+          missing = expected - rules
+          assert not missing, f"missing incidents for rules: {missing}"
+          assert data['stats']['raw_alerts'] >= 10000
+          assert data['stats']['correlated_incidents'] < 100, \
+              f"too many incidents: {data['stats']['correlated_incidents']}"
+          print(f"OK: {data['stats']}")
+          EOF
+
+      - name: Demo scan on sample alerts
+        run: |
+          alertcorrelate scan --input examples/sample_alerts.json --output examples_out
+          grep -q "Alert Correlation Report" examples_out/report.md
