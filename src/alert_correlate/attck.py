@@ -9,14 +9,17 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
+from importlib import resources
 from pathlib import Path
 
-BUNDLED_PATH = Path(__file__).resolve().parents[2] / "data" / "attck-stix.json"
+
+def _bundled_path() -> Path:
+    return Path(str(resources.files("alert_correlate").joinpath("data/attck-stix.json")))
 
 
 @lru_cache(maxsize=4)
 def load_bundle(path: str | Path | None = None) -> dict:
-    p = Path(path) if path else BUNDLED_PATH
+    p = Path(path) if path else _bundled_path()
     with open(p, encoding="utf-8") as f:
         return json.load(f)
 

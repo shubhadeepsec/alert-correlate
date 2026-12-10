@@ -113,7 +113,7 @@ metadata_ip`
 
 ## ATT&CK mapping
 
-`data/attck-stix.json` is a compact STIX 2.1 bundle containing the 16
+`src/alert_correlate/data/attck-stix.json` is a compact STIX 2.1 bundle containing the 16
 technique objects referenced by the rules, extracted from the MITRE
 enterprise-attack export. Replace it with the full export for richer lookups.
 
