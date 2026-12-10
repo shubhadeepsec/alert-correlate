@@ -12,7 +12,13 @@ from .base import CorrelationRule, entities_for
 class LateralMovement(CorrelationRule):
     """WHY: one user touching many distinct hosts in a short window is the
     textbook lateral-movement shape (psexec, RDP spraying, WinRM). A single
-    host visit is normal; three or more is a campaign."""
+    host visit is normal; three or more is a campaign.
+
+    We group by (user, src_ip): lateral movement is typically *originated*
+    from one compromised host, so requiring a consistent source IP kills most
+    benign noise (a roaming admin authenticating from their laptop hits many
+    hosts but each session has a different or no fixed src in the alert).
+    Alerts without a src_ip fall back to a per-user "*" bucket."""
 
     id = "R003"
     name = "lateral_movement"
@@ -22,17 +28,18 @@ class LateralMovement(CorrelationRule):
 
     def match(self, alerts: list[Alert]) -> list[Incident]:
         incidents: list[Incident] = []
-        groups: dict[str, list[Alert]] = defaultdict(list)
+        groups: dict[tuple[str, str], list[Alert]] = defaultdict(list)
         for a in alerts:
             user = a.get("user")
             host = a.get("hostname")
-            if user and host:
-                groups[str(user)].append(a)
+            if not (user and host):
+                continue
+            src = str(a.get("src_ip") or "*")
+            groups[(str(user), src)].append(a)
 
-        for user, group in groups.items():
+        for (user, src), group in groups.items():
             group.sort(key=lambda a: a.timestamp)
-            emitted_hosts: set[str] = set()
-            # Sliding window over the user's alerts.
+            fired = False
             for start in range(len(group)):
                 window_alerts = []
                 for a in group[start:]:
@@ -45,9 +52,8 @@ class LateralMovement(CorrelationRule):
                     for a in window_alerts
                     if a.get("hostname")
                 }
-                new_hosts = hosts - emitted_hosts
-                if len(hosts) >= 3 and new_hosts:
-                    emitted_hosts |= hosts
+                if len(hosts) >= 3 and not fired:
+                    fired = True
                     incidents.append(
                         self._incident(
                             window_alerts,
@@ -56,5 +62,5 @@ class LateralMovement(CorrelationRule):
                             ),
                         )
                     )
-                    break  # one incident per user per scan is enough
+                    break  # one incident per (user, src) per scan
         return incidents
