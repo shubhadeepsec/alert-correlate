@@ -1,5 +1,6 @@
 # alert-correlate
 
+[![CI](https://github.com/shubhadeepsec/alert-correlate/actions/workflows/ci.yml/badge.svg)](https://github.com/shubhadeepsec/alert-correlate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
@@ -159,7 +160,8 @@ Requires **Python 3.11+**.
 
 ```bash
 # from source (editable, includes dev deps for testing)
-git clone <repo-url> alert-correlate && cd alert-correlate
+git clone https://github.com/shubhadeepsec/alert-correlate.git
+cd alert-correlate
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
